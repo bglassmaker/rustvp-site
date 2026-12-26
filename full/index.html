@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RustVP</title>
+<meta name="claude:search" content="Website for RustVP, an open source command line program written in Rust that reads events and room bookings from scheduling software and exports JSON, CSV, XML or a webhook. A blue page with a room timetable; tap a booking to see its exported record.">
+<meta name="description" content="RustVP reads events and room bookings from the scheduling software you already use and writes them to JSON, CSV, XML or a webhook. Open source and written in Rust.">
+<link rel="icon" href="rustvp-icon-small.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="rustvp-icon-256.png">
+<style>
+@font-face{font-family:"Red Hat Mono";src:url(fonts/red-hat-mono.woff2) format("woff2");font-weight:300 700;font-display:swap}
+@font-face{font-family:"Red Hat Text";src:url(fonts/red-hat-text.woff2) format("woff2");font-weight:300 700;font-display:swap}
+:root{
+  color-scheme:light dark;
+  --page:light-dark(#fff,#081a3e);
+  --ink:light-dark(#0b2559,#e8f0ff);
+  --soft:light-dark(#46597f,#a9bbdf);
+  --line:light-dark(#c9d6ee,#28437c);
+  --link:light-dark(#1d5fe0,#8fc4ff);
+  --hero:light-dark(#1d5fe0,#0b2559);
+  --grid:light-dark(#5a8bee,#2c4a87);
+  --slot:light-dark(#0b2559,#1d5fe0);
+  --sky:#a9dcff;
+  --code:light-dark(#081a3e,#04102a);
+  --mono:"Red Hat Mono",ui-monospace,Consolas,monospace;
+}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--page);color:var(--ink);font:17px/1.6 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1160px;margin:0 auto;padding-inline:20px}
+h1,h2{font-family:var(--mono);font-weight:600;line-height:1.12;letter-spacing:-.03em;text-wrap:balance;margin:0}
+h1{font-size:clamp(32px,4.6vw,52px);max-width:19ch}
+h2{font-size:clamp(26px,3vw,36px);max-width:22ch}
+h3{font-size:18px;line-height:1.35;margin:0}
+p{margin:0;max-width:64ch;text-wrap:pretty}
+a{color:var(--link);text-underline-offset:3px}
+code,pre{font-family:var(--mono)}
+pre{margin:0;overflow-x:auto;font-size:14px;line-height:1.6}
+:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
+
+/* First screen */
+.hero{background:var(--hero);color:#fff;padding-bottom:64px}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-block:20px}
+.bar img{display:block;height:44px;width:auto}
+.bar nav{display:flex;gap:4px 24px}
+.bar a,.act a{color:#fff}
+.bar nav a{padding-block:10px}
+.intro{display:grid;gap:20px;padding-block:36px 44px}
+.intro{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);column-gap:32px;align-items:end}
+.intro>div{display:grid;gap:20px}
+.intro p{font-size:19px;color:#e6efff}
+.act{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center}
+.act a{padding:11px 0}
+.act a.main{background:#fff;color:#0b2559;padding:11px 20px;border-radius:6px;text-decoration:none;font-weight:600}
+.demo{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:32px}
+.demo h2{font:600 17px/1.4 "Red Hat Text",system-ui,sans-serif;letter-spacing:0;max-width:none}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;margin-bottom:8px}
+
+/* Timetable: one hour is --h tall and the day starts at 9 */
+.day{--h:51px;display:grid;grid-template-columns:44px repeat(3,minmax(0,1fr));font-size:14px}
+.day>b{padding:0 0 8px 8px;font-weight:600}
+.hours,.room{position:relative;height:calc(var(--h)*8)}
+.hours{font-family:var(--mono);color:#dce8ff}
+.hours span{position:absolute;top:calc(var(--i)*var(--h));line-height:1;transform:translateY(-1px)}
+.room{border-left:1px solid var(--grid);background:repeating-linear-gradient(var(--grid) 0 1px,transparent 1px var(--h))}
+.room button{position:absolute;inset-inline:4px;top:calc((var(--s) - 9)*var(--h) + 3px);height:calc(var(--d)*var(--h) - 5px);
+  font:500 14px/1.25 "Red Hat Text",system-ui,sans-serif;text-align:left;color:#fff;background:var(--slot);border:0;border-radius:4px;padding:7px 8px;display:flex;align-items:flex-start;cursor:pointer;overflow:hidden}
+.room button[aria-pressed=true]{background:var(--sky);color:#0b2559;font-weight:700}
+.room button:focus-visible{outline-color:#fff}
+.tabs{display:flex;gap:4px}
+.tabs button{font:500 14px/1 var(--mono);min-height:44px;padding:0 12px;color:#fff;background:none;border:0;border-bottom:2px solid transparent;cursor:pointer}
+.tabs button[aria-pressed=true]{border-color:var(--sky);font-weight:700}
+.out{background:var(--code);color:#dce9ff;border-radius:6px;padding:16px 18px;height:434px;overflow:auto;font-size:13px;line-height:1.6}
+.out.wrap-it{white-space:pre-wrap;overflow-wrap:anywhere}
+.note{font-size:14px;color:#dce8ff;margin-top:16px;max-width:none}
+.note code{overflow-wrap:anywhere}
+
+/* Sections */
+section{padding-block:80px}
+section+section{border-top:1px solid var(--line)}
+.head{display:grid;gap:16px;margin-bottom:40px}
+.head p,.soft{color:var(--soft)}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;vertical-align:top;padding:16px 24px 16px 0;border-top:1px solid var(--line);font-weight:400}
+thead th{border:0;padding-block:0 10px;font-size:14px;color:var(--soft)}
+tbody th{font-weight:600;width:32%}
+tbody tr:last-child>*{border-bottom:1px solid var(--line)}
+.after{margin-top:24px;color:var(--soft)}
+.why{display:grid;grid-template-columns:1fr 1fr;gap:36px 64px;margin:0}
+.why dt{font-weight:600;font-size:19px;margin-bottom:6px}
+.why dd{margin:0;color:var(--soft);max-width:56ch}
+
+/* Module map */
+.map{display:grid;grid-template-columns:minmax(0,1fr) 56px minmax(0,1fr) 56px minmax(0,1fr);align-items:center;margin-bottom:40px}
+.map h3{margin-bottom:12px}
+.map ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.map li,.entry{font:500 15px/1.4 var(--mono);border:1px solid var(--link);border-radius:4px;padding:11px 14px}
+.map .open{border-style:dashed;color:var(--link)}
+.entry{background:#1d5fe0;border-color:#1d5fe0;color:#fff;padding:28px 16px;text-align:center}
+.entry strong{display:block;font-size:22px}
+.entry span{font:400 15px/1.4 "Red Hat Text",system-ui,sans-serif}
+.wire{height:2px;background:var(--link);position:relative}
+.wire::after{content:"";position:absolute;right:0;top:-4px;border:5px solid transparent;border-left:8px solid var(--link);border-right:0}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:40px;align-items:start}
+.two>div{display:grid;gap:16px}
+.block{background:var(--code);color:#dce9ff;border-radius:6px;padding:18px}
+.steps{margin:0;padding-left:1.3em;display:grid;gap:10px;color:var(--soft)}
+.steps code,.after code,.why code,td code{font-size:.92em;color:var(--ink)}
+.cmd{position:relative}
+.cmd pre{padding-top:52px}
+.copy{position:absolute;top:4px;right:6px;min-height:44px;padding:0 12px;font:600 14px/1 "Red Hat Text",system-ui,sans-serif;color:#dce9ff;background:none;border:0;cursor:pointer}
+footer{border-top:1px solid var(--line);padding-block:28px 40px;font-size:14px;color:var(--soft)}
+footer p{max-width:90ch}
+
+@media(max-width:820px){
+  .intro,.demo,.two,.why{grid-template-columns:minmax(0,1fr)}
+  .why{gap:28px}
+  .map{grid-template-columns:minmax(0,1fr)}
+  .wire{width:2px;height:36px;margin:8px auto}
+  .wire::after{right:-4px;top:auto;bottom:0;border:5px solid transparent;border-top:8px solid var(--link);border-bottom:0}
+  .out{height:auto;max-height:460px}
+  section{padding-block:56px}
+}
+@media(max-width:560px){
+  body{font-size:16px}
+  .hero{padding-bottom:48px}
+  .bar img{height:38px}
+  .bar .opt{display:none}
+  .demo .top{flex-wrap:wrap;gap:0 12px}
+  .tabs{gap:0;margin-left:-9px}
+  .tabs button{padding:0 9px}
+  .intro{padding-block:20px 32px}
+  .intro p{font-size:17px}
+  .day{grid-template-columns:26px repeat(3,minmax(0,1fr))}
+  .room button{inset-inline:2px;padding:6px;font-size:13px}
+  thead{display:none}
+  tr{display:block;border-top:1px solid var(--line);padding-block:14px}
+  tbody th,tbody td,tbody tr:last-child>*{display:block;width:auto;border:0;padding:0}
+  tbody tr:last-child{border-bottom:1px solid var(--line)}
+}
+</style>
+</head>
+<body>
+<header class="hero">
+  <div class="wrap">
+    <div class="bar">
+      <img src="rustvp-logo-white.svg" width="146" height="44" alt="RustVP">
+      <nav aria-label="Main">
+        <a class="opt" href="#inputs">Inputs</a>
+        <a class="opt" href="#rust">Why Rust</a>
+        <a class="opt" href="#modules">Modules</a>
+        <a href="https://github.com/bglassmaker/rustvp">GitHub</a>
+      </nav>
+    </div>
+    <div class="intro">
+      <h1>Get your bookings out of your scheduling software</h1>
+      <div>
+      <p>RustVP is an open source command line program. It reads events and room bookings from the calendars you already use, and writes them to JSON, CSV, XML or a webhook.</p>
+      <div class="act"><a class="main" href="#start">Get started</a><a href="https://github.com/bglassmaker/rustvp">View the source</a></div>
+      </div>
+    </div>
+    <div class="demo">
+      <div>
+        <div class="top"><h2>Pick a booking</h2></div>
+        <div class="day" id="day">
+          <span></span><b>Oak Room</b><b>Birch Room</b><b>Main Hall</b>
+          <div class="hours" aria-hidden="true"><span style="--i:0">9</span><span style="--i:1">10</span><span style="--i:2">11</span><span style="--i:3">12</span><span style="--i:4">1</span><span style="--i:5">2</span><span style="--i:6">3</span><span style="--i:7">4</span></div>
+          <div class="room">
+            <button type="button" data-id="board" aria-pressed="true" style="--s:9.5;--d:1.5">Board meeting</button>
+            <button type="button" data-id="interviews" aria-pressed="false" style="--s:13;--d:2.5">Interviews</button>
+          </div>
+          <div class="room">
+            <button type="button" data-id="checkin" aria-pressed="false" style="--s:9;--d:1">Team check-in</button>
+            <button type="button" data-id="review" aria-pressed="false" style="--s:10.5;--d:1.5">Design review</button>
+            <button type="button" data-id="training" aria-pressed="false" style="--s:14;--d:2">Safety training</button>
+          </div>
+          <div class="room">
+            <button type="button" data-id="setup" aria-pressed="false" style="--s:9;--d:2">Hall setup</button>
+            <button type="button" data-id="openday" aria-pressed="false" style="--s:12;--d:5">Community open day</button>
+          </div>
+        </div>
+      </div>
+      <div>
+        <div class="top">
+          <h2>Get this</h2>
+          <div class="tabs" id="tabs" role="group" aria-label="Output format">
+            <button type="button" data-format="json" aria-pressed="true">JSON</button>
+            <button type="button" data-format="csv" aria-pressed="false">CSV</button>
+            <button type="button" data-format="xml" aria-pressed="false">XML</button>
+            <button type="button" data-format="roomDay" aria-pressed="false">Room day</button>
+            <button type="button" data-format="webhook" aria-pressed="false">Webhook</button>
+          </div>
+        </div>
+        <pre class="out" id="out" tabindex="0" aria-live="polite" aria-label="Exported booking">{
+  "id": "board@example.com",
+  "kind": "booking",
+  "title": "Board meeting",
+  "description": null,
+  "start": "2027-01-14T09:30:00-07:00",
+  "end": "2027-01-14T11:00:00-07:00",
+  "all_day": false,
+  "timezone": "America/Phoenix",
+  "location": "Oak Room",
+  "rooms": [
+    "Oak Room"
+  ],
+  "organizer": "Sam Rivera",
+  "organizer_email": "sam@example.com",
+  "status": "confirmed",
+  "url": null,
+  "source": "room-day.ics"
+}</pre>
+      </div>
+    </div>
+    <p class="note">Output of RustVP 0.1.0 for <code>samples/room-day.ics</code>, a made-up day that comes with the source. The first three formats and the webhook hold one entry per booking, shown here one at a time. Room day is a CSV with one row per room per day, for up to five events.</p>
+  </div>
+</header>
+
+<main>
+<section id="inputs"><div class="wrap">
+  <div class="head">
+    <h2>Reads from the software you already use</h2>
+    <p>Many event and room scheduling products can share a calendar as an iCalendar feed. Give RustVP the address of that feed, or several at once, and everything comes out in one list.</p>
+  </div>
+  <table>
+    <thead><tr><th scope="col">Software</th><th scope="col">What to give RustVP</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">Google Calendar</th><td>The secret address in iCal format, from the calendar’s settings</td></tr>
+      <tr><th scope="row">Outlook and Microsoft 365</th><td>The ICS link of a published calendar</td></tr>
+      <tr><th scope="row">Planning Center Calendar</th><td>The iCal feed of one room, a folder of rooms or all rooms</td></tr>
+      <tr><th scope="row">Skedda</th><td>The venue’s iCal feed, which holds every booking</td></tr>
+      <tr><th scope="row">25Live</th><td>The <code>webcal://</code> address of a 25Live Publisher calendar</td></tr>
+      <tr><th scope="row">Anything else</th><td>An <code>.ics</code> file, or any <code>https://</code> or <code>webcal://</code> feed</td></tr>
+    </tbody>
+  </table>
+  <p class="after">RustVP 0.1.0 reads the iCalendar standard and has been tested with sample calendars, not yet with each product above. Software that offers only an API needs its own input module, and none are included yet.</p>
+</div></section>
+
+<section id="rust"><div class="wrap">
+  <div class="head"><h2>Written in Rust, for jobs that run unattended</h2>
+  <p>An export usually runs on a schedule, on a machine nobody is watching. Rust suits that well.</p></div>
+  <dl class="why">
+    <div><dt>One file to install</dt><dd>RustVP compiles to a single program of about 10 MB. The machine that runs it needs no Python, Node or Java.</dd></div>
+    <div><dt>Memory safe</dt><dd>The compiler rules out whole classes of crashes and security holes, such as reading freed memory. That matters when the input is a file from somewhere else.</dd></div>
+    <div><dt>Failures are handled, not hidden</dt><dd>Rust makes code deal with a step that can fail. RustVP skips an entry it can’t read and tells you which one, or stops if you pass <code>--strict</code>.</dd></div>
+    <div><dt>Safe to change</dt><dd>If a new module doesn’t fit the rest of the program, it doesn’t compile. You find out at your desk, before the export runs.</dd></div>
+  </dl>
+</div></section>
+
+<section id="modules"><div class="wrap">
+  <div class="head"><h2>Add an input or output without touching the rest</h2>
+  <p>Every input produces the same <code>Entry</code>, and every output accepts it. A new input works with all the outputs straight away, and the other way round.</p></div>
+  <div class="map">
+    <div><h3>Inputs</h3><ul><li>ics.rs</li><li class="open">your_input.rs</li></ul></div>
+    <div class="wire" aria-hidden="true"></div>
+    <div class="entry"><strong>Entry</strong><span>title, times, rooms, organizer, status</span></div>
+    <div class="wire" aria-hidden="true"></div>
+    <div><h3>Outputs</h3><ul><li>json.rs</li><li>csv.rs</li><li>xml.rs</li><li>room_day.rs</li><li>webhook.rs</li><li class="open">your_output.rs</li></ul></div>
+  </div>
+  <div class="two">
+    <div><h3>What an input has to provide</h3>
+<pre class="block" tabindex="0">pub trait Source {
+    fn name(&amp;self) -&gt; &amp;str;
+
+    fn fetch(&amp;self, window: &amp;Window)
+        -&gt; Result&lt;Fetched&gt;;
+}</pre></div>
+    <div><h3>How to add one</h3>
+    <ol class="steps">
+      <li>Create a file in <code>src/source/</code> and implement those two functions.</li>
+      <li>Add a command line flag for it in <code>src/main.rs</code>.</li>
+      <li>Run <code>cargo test</code>.</li>
+    </ol>
+    <p class="soft">Outputs work the same way, in <code>src/output/</code>.</p></div>
+  </div>
+</div></section>
+
+<section id="start"><div class="wrap two">
+  <div>
+    <h2>Open source, ready to try</h2>
+    <p class="soft">All of the code is on GitHub. Read how it handles your data, run it on your own machine, change it to fit, and send improvements back. You can use it under the <a href="https://github.com/bglassmaker/rustvp/blob/main/LICENSE-MIT">MIT</a> or <a href="https://github.com/bglassmaker/rustvp/blob/main/LICENSE-APACHE">Apache 2.0</a> license, whichever suits you.</p>
+    <p class="soft">These commands are for Ubuntu, including Ubuntu in WSL on Windows. You need Git, a C compiler and <a href="https://rust-lang.org/tools/install/">Rust</a> 1.88 or newer.</p>
+    <p><a href="https://github.com/bglassmaker/rustvp">Browse the code</a><br><a href="https://github.com/bglassmaker/rustvp/issues">Report a problem or suggest an input</a></p>
+  </div>
+  <div class="cmd">
+    <button class="copy" type="button" id="copy">Copy</button>
+<pre class="block" id="cmd" tabindex="0">git clone https://github.com/bglassmaker/rustvp.git
+cd rustvp
+
+# Try the sample day
+cargo run -- --ics samples/room-day.ics
+
+# Save it as CSV
+cargo run -- --ics samples/room-day.ics --csv out.csv
+
+# One row per room per day
+cargo run -- --ics samples/room-day.ics \
+  --room-day rooms.csv --timezone America/Phoenix</pre>
+  </div>
+</div></section>
+</main>
+
+<footer><div class="wrap"><p>RustVP is an independent project. Product names belong to their owners, who do not sponsor or endorse it.</p></div></footer>
+
+<script type="application/json" id="data">
+[
+{"id": "checkin@example.com", "kind": "booking", "title": "Team check-in", "description": null, "start": "2027-01-14T09:00:00-07:00", "end": "2027-01-14T10:00:00-07:00", "all_day": false, "timezone": "America/Phoenix", "location": "Birch Room", "rooms": ["Birch Room"], "organizer": "Ana Costa", "organizer_email": "ana@example.com", "status": "confirmed", "url": null, "source": "room-day.ics"},
+{"id": "setup@example.com", "kind": "booking", "title": "Hall setup", "description": null, "start": "2027-01-14T09:00:00-07:00", "end": "2027-01-14T11:00:00-07:00", "all_day": false, "timezone": "America/Phoenix", "location": "Main Hall", "rooms": ["Main Hall"], "organizer": "Noor Aziz", "organizer_email": "noor@example.com", "status": "confirmed", "url": null, "source": "room-day.ics"},
+{"id": "board@example.com", "kind": "booking", "title": "Board meeting", "description": null, "start": "2027-01-14T09:30:00-07:00", "end": "2027-01-14T11:00:00-07:00", "all_day": false, "timezone": "America/Phoenix", "location": "Oak Room", "rooms": ["Oak Room"], "organizer": "Sam Rivera", "organizer_email": "sam@example.com", "status": "confirmed", "url": null, "source": "room-day.ics"},
+{"id": "review@example.com", "kind": "booking", "title": "Design review", "description": null, "start": "2027-01-14T10:30:00-07:00", "end": "2027-01-14T12:00:00-07:00", "all_day": false, "timezone": "America/Phoenix", "location": "Birch Room", "rooms": ["Birch Room"], "organizer": "Lee Park", "organizer_email": "lee@example.com", "status": "confirmed", "url": null, "source": "room-day.ics"},
+{"id": "openday@example.com", "kind": "booking", "title": "Community open day", "description": null, "start": "2027-01-14T12:00:00-07:00", "end": "2027-01-14T17:00:00-07:00", "all_day": false, "timezone": "America/Phoenix", "location": "Main Hall", "rooms": ["Main Hall"], "organizer": "Ana Costa", "organizer_email": "ana@example.com", "status": "confirmed", "url": null, "source": "room-day.ics"},
+{"id": "interviews@example.com", "kind": "booking", "title": "Interviews", "description": null, "start": "2027-01-14T13:00:00-07:00", "end": "2027-01-14T15:30:00-07:00", "all_day": false, "timezone": "America/Phoenix", "location": "Oak Room", "rooms": ["Oak Room"], "organizer": "Lee Park", "organizer_email": "lee@example.com", "status": "confirmed", "url": null, "source": "room-day.ics"},
+{"id": "training@example.com", "kind": "booking", "title": "Safety training", "description": null, "start": "2027-01-14T14:00:00-07:00", "end": "2027-01-14T16:00:00-07:00", "all_day": false, "timezone": "America/Phoenix", "location": "Birch Room", "rooms": ["Birch Room"], "organizer": "Noor Aziz", "organizer_email": "noor@example.com", "status": "confirmed", "url": null, "source": "room-day.ics"}
+]
+</script>
+<script>
+{
+  const entries = JSON.parse(document.getElementById('data').textContent);
+  const out = document.getElementById('out');
+  const day = document.getElementById('day');
+  const tabs = document.getElementById('tabs');
+  let id = 'board', format = 'json';
+
+  // These mirror csv.rs, xml.rs, room_day.rs and webhook.rs in src/output/.
+  const cell = v => v == null ? '' : Array.isArray(v) ? v.join('; ') : String(v);
+  const esc = v => String(v).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
+  const views = {
+    json: e => JSON.stringify(e, null, 2),
+    csv: e => Object.keys(e).join(',') + '\n\n' + Object.values(e).map(cell).join(','),
+    xml: e => '<?xml version="1.0" encoding="UTF-8"?>\n<entries>\n  <entry>\n'
+      + Object.entries(e).filter(([, v]) => v != null).map(([k, v]) => Array.isArray(v)
+        ? `    <${k}>\n` + v.map(room => `      <room>${esc(room)}</room>\n`).join('') + `    </${k}>\n`
+        : `    <${k}>${esc(v)}</${k}>\n`).join('') + '  </entry>\n</entries>',
+    roomDay: e => {
+      const slots = entries.filter(o => o.rooms[0] === e.rooms[0]);
+      const names = [1, 2, 3, 4, 5].flatMap(n => ['title', 'start', 'end', 'organizer'].map(f => `event_${n}_${f}`));
+      const cells = slots.flatMap(o => [o.title, o.start.slice(11, 16), o.end.slice(11, 16), o.organizer]);
+      return ['date', 'room', 'event_count', ...names].join(',') + '\n\n'
+        + [e.start.slice(0, 10), e.rooms[0], slots.length, ...names.map((_, i) => cells[i] ?? '')].join(',');
+    },
+    webhook: e => 'POST /hook\nContent-Type: application/json\nAuthorization: Bearer <your token>\n\n{\n  "generated_at": "2027-01-14T15:00:00Z",\n  "count": 1,\n  "entries": [\n'
+      + JSON.stringify(e, null, 2).replace(/^/gm, '    ') + '\n  ]\n}',
+  };
+  const press = (box, on) => box.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b === on));
+  const show = () => {
+    out.textContent = views[format](entries.find(e => e.id === id + '@example.com'));
+    out.classList.toggle('wrap-it', format === 'csv' || format === 'roomDay');
+    out.scrollTop = 0;
+  };
+  day.addEventListener('click', ev => {
+    const b = ev.target.closest('button');
+    if (b) { id = b.dataset.id; press(day, b); show(); }
+  });
+  tabs.addEventListener('click', ev => {
+    const b = ev.target.closest('button');
+    if (b) { format = b.dataset.format; press(tabs, b); show(); }
+  });
+
+  const copy = document.getElementById('copy');
+  copy.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(document.getElementById('cmd').textContent);
+      copy.textContent = 'Copied';
+    } catch {
+      copy.textContent = 'Select the text to copy';
+    }
+    setTimeout(() => { copy.textContent = 'Copy'; }, 2000);
+  });
+}
+</script>
+</body>
+</html>
